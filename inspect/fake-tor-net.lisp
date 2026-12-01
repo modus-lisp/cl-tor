@@ -1,6 +1,6 @@
 ;;;; inspect/fake-tor-net.lisp -- a Tor network on 127.0.0.1, for testing cl-tor offline.
 ;;;;
-;;;;   sbcl --script inspect/fake-tor-net.lisp PORTFILE [SECONDS]
+;;;;   $LISP --script inspect/fake-tor-net.lisp PORTFILE [SECONDS]     (LISP: an SBCL)
 ;;;;
 ;;;; One SBCL process plays a whole small Tor network: a directory authority (HTTP: the
 ;;;; microdesc consensus, zlib'd, and microdescriptors) and NINE relays behind ONE ORPort.
@@ -26,6 +26,14 @@
 ;;;; deleted.  It never contacts anything.
 
 (require :asdf)
+;; --script reads no init file: quicklisp (bordeaux-threads) if it is installed, and the
+;; repo's parent, which holds the sibling repos (the workspace, or CI's checkouts).
+(let* ((repo (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*)))
+       (ql (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
+  (unless (or (find-package "QL") (not (probe-file ql))) (load ql))
+  (asdf:initialize-source-registry
+   `(:source-registry (:tree ,(uiop:pathname-parent-directory-pathname repo))
+                      (:exclude "vendor" "deps" ".claude" ".git") :inherit-configuration)))
 (handler-bind ((warning #'muffle-warning))
   (let ((*standard-output* (make-broadcast-stream))) (asdf:load-system "cl-tor")))
 

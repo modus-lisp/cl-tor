@@ -2,7 +2,7 @@
 ;;;; hosting, end to end against a Tor network on this machine.  The same file on SBCL and
 ;;;; on modus:
 ;;;;
-;;;;   inspect/run-onion-local.sh sbcl|modus     (starts inspect/fake-tor-net.lisp first)
+;;;;   bin/test, or (cl-tor.onion-local:run) -- inspect/onion-local.lisp starts the fake network
 ;;;;
 ;;;; FAKE_TOR="OR-PORT DIR-PORT" names the fake network (inspect/fake-tor-net.lisp): a directory
 ;;;; authority and nine relays on 127.0.0.1, speaking the real protocol over plain TCP.  The
@@ -25,6 +25,14 @@
 ;;;; Exits 0 iff all pass.  Binds only 127.0.0.1 at ephemeral ports; contacts nothing else.
 
 (require :asdf)
+;; --script reads no init file: quicklisp (bordeaux-threads) if it is installed, and the
+;; repo's parent, which holds the sibling repos (the workspace, or CI's checkouts).
+(let* ((repo (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*)))
+       (ql (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
+  (unless (or (find-package "QL") (not (probe-file ql))) (load ql))
+  (asdf:initialize-source-registry
+   `(:source-registry (:tree ,(uiop:pathname-parent-directory-pathname repo))
+                      (:exclude "vendor" "deps" ".claude" ".git") :inherit-configuration)))
 (handler-bind ((warning #'muffle-warning))
   (let ((*standard-output* (make-broadcast-stream))) (asdf:load-system "cl-tor")))
 
@@ -52,7 +60,10 @@
                                     "0000000000000000000000000000000000000000"))
       dir:*verify-consensus* nil
       link:*plain-links* t
-      link:*dial-host* "127.0.0.1")
+      link:*dial-host* "127.0.0.1"
+      ;; a fake network's relays must never become the real guard set
+      cl-tor.guard:*guard-file* (or (uiop:getenv "CL_TOR_GUARDS")
+                                    (merge-pathnames "cl-tor-fake-guards" (uiop:temporary-directory))))
 
 ;;; --- threads (named functions, plain arguments) ---------------------------------------
 

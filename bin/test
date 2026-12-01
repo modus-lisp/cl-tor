@@ -1,0 +1,25 @@
+":" ; exec "${LISP:-sbcl}" --script "$0" "$@"
+;;;; bin/test — cl-tor's tests, offline: the crypto, ntor, directory and relay gate, the
+;;;; command's usage, and the proxy, onion client, onion hosting and cl-transport's :tor
+;;;; end to end against a fake Tor network on 127.0.0.1.
+;;;; Exits 0 only if every check passed.  `bin/test --help'.
+
+(require :asdf)
+(when (intersection (uiop:command-line-arguments) '("-h" "--help") :test #'string=)
+  (format t "usage: bin/test~%~%Run cl-tor's offline test suite.  No network: the end-to-end~%~
+             tests run against a fake Tor network on 127.0.0.1.~%~%~
+             environment:~%  LISP            the Lisp to run on (default: sbcl)~%  ~
+             FAKE_TOR_LISP   the SBCL the fake network runs on (default: sbcl)~%")
+  (uiop:quit 0))
+
+(let* ((repo (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*)))
+       (ql (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
+  (unless (or (find-package "QL") (not (probe-file ql))) (load ql))
+  (asdf:initialize-source-registry
+   `(:source-registry (:tree ,(uiop:pathname-parent-directory-pathname repo))
+                      (:exclude "vendor" "deps" ".claude" ".git") :inherit-configuration)))
+
+(uiop:quit (handler-case (progn (handler-bind ((warning #'muffle-warning))
+                                  (asdf:test-system "cl-tor"))
+                                (format t "~&cl-tor: every test passed~%") 0)
+             (error (e) (format t "~&cl-tor: FAILED: ~a~%" e) 1)))

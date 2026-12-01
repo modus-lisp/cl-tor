@@ -20,7 +20,11 @@
 (defvar *loaded* nil)
 (defvar *lock* (bt:make-lock "cl-tor-guards"))
 
-(defun %file () (merge-pathnames ".cl-tor/guards" (user-homedir-pathname)))
+(defvar *guard-file* nil
+  "Where the guard set persists.  NIL: ~/.cl-tor/guards.  The offline tests point it
+   elsewhere, so a fake network's relays never become a real client's guards.")
+
+(defun %file () (or *guard-file* (merge-pathnames ".cl-tor/guards" (user-homedir-pathname))))
 (defun %now () (- (get-universal-time) 2208988800))    ; unix time
 
 (defun %load ()

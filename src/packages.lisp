@@ -98,7 +98,7 @@
 (defpackage #:cl-tor.guard
   (:use #:cl)
   (:local-nicknames (#:u #:cl-tor.util) (#:dir #:cl-tor.directory) (#:bt #:bordeaux-threads))
-  (:export #:pick-guard #:guard-failed #:reset-guards #:*num-guards* #:*guard-lifetime*))
+  (:export #:pick-guard #:guard-failed #:reset-guards #:*num-guards* #:*guard-lifetime* #:*guard-file*))
 
 (defpackage #:cl-tor.dirsvc
   (:use #:cl)

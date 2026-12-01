@@ -38,7 +38,7 @@ src/
   stream      RELAY_BEGIN/DATA/END/CONNECTED; SENDME flow control
   socks       local SOCKS5 server -> stream over a circuit
   client      glue: bootstrap dir, pick path, build circuit, serve SOCKS
-bin/cl-tor.lisp     run the proxy
+bin/cl-tor          run the proxy
 inspect/            offline gates + live smoke tests
 ```
 

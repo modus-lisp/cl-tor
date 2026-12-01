@@ -1,0 +1,29 @@
+":" ; exec "${LISP:-sbcl}" --script "$0" "$@"
+;;;; bin/cl-tor — a local SOCKS5 proxy onto the Tor network.  `bin/cl-tor --help'.
+;;;;
+;;;; The first line is for sh: it runs this file with $LISP (default sbcl).  To Lisp it is
+;;;; a string and a comment, so the file is also plain Lisp: LOAD it in a running image.
+
+(require :asdf)
+(let* ((repo (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*)))
+       (ql (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
+  (unless (or (find-package "QL") (not (probe-file ql))) (load ql))
+  ;; the repo's parent: the workspace, or CI's checkout directory with the siblings
+  (asdf:initialize-source-registry
+   `(:source-registry (:tree ,(uiop:pathname-parent-directory-pathname repo))
+                      (:exclude "vendor" "deps" ".claude" ".git") :inherit-configuration)))
+(handler-bind ((warning #'muffle-warning))
+  (let ((*standard-output* (make-broadcast-stream))) (asdf:load-system "cl-tor")))
+
+;; A daemon: a condition in one connection's thread is logged and ends that thread, rather
+;; than reaching --script's disabled debugger and ending the process.
+#+sbcl
+(setf sb-ext:*invoke-debugger-hook*
+      (lambda (condition hook)
+        (declare (ignore hook))
+        (format *error-output* "~&[cl-tor] uncaught: ~a~%" condition)
+        (if (eq sb-thread:*current-thread* (sb-thread:main-thread))
+            (sb-ext:exit :code 1 :abort t)
+            (sb-thread:abort-thread))))
+
+(uiop:quit (uiop:symbol-call '#:cl-tor.cli '#:main (uiop:command-line-arguments)))

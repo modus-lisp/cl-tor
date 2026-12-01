@@ -2,7 +2,7 @@
 ;;;; DIAL-OVER-TOR) from WORKER threads, against the fake Tor network on 127.0.0.1.  The same
 ;;;; file on SBCL and on modus:
 ;;;;
-;;;;   inspect/run-onion-local.sh sbcl|modus inspect/tor-transport-local-test.lisp
+;;;;   bin/test, or (cl-tor.onion-local:run) -- inspect/onion-local.lisp starts the fake network
 ;;;;
 ;;;; The main thread owns the directory and shares it (DSVC:SHARE-DIRECTORY) and runs an onion
 ;;;; service whose streams go to a local backend (it upper-cases).  Worker threads, started on
@@ -14,6 +14,14 @@
 ;;;; Each stream carries bytes both ways and closes; every borrowed slot comes back.
 
 (require :asdf)
+;; --script reads no init file: quicklisp (bordeaux-threads) if it is installed, and the
+;; repo's parent, which holds the sibling repos (the workspace, or CI's checkouts).
+(let* ((repo (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*)))
+       (ql (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
+  (unless (or (find-package "QL") (not (probe-file ql))) (load ql))
+  (asdf:initialize-source-registry
+   `(:source-registry (:tree ,(uiop:pathname-parent-directory-pathname repo))
+                      (:exclude "vendor" "deps" ".claude" ".git") :inherit-configuration)))
 (handler-bind ((warning #'muffle-warning))
   (let ((*standard-output* (make-broadcast-stream))) (asdf:load-system "cl-tor-transport")))
 
@@ -39,7 +47,10 @@
                                       "0000000000000000000000000000000000000000"))
         dir:*verify-consensus* nil
         link:*plain-links* t
-        link:*dial-host* "127.0.0.1"))
+        link:*dial-host* "127.0.0.1"
+        ;; a fake network's relays must never become the real guard set
+        cl-tor.guard:*guard-file* (or (uiop:getenv "CL_TOR_GUARDS")
+                                      (merge-pathnames "cl-tor-fake-guards" (uiop:temporary-directory)))))
 
 (defun %bytes (string) (map '(simple-array (unsigned-byte 8) (*)) #'char-code string))
 (defun %string (bytes) (map 'string #'code-char bytes))

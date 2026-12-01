@@ -36,11 +36,17 @@
      (:file "hs-desc")     ; v3 descriptor 2-layer decrypt + intro points
      (:file "hs-intro")    ; hs-ntor + ESTABLISH_RENDEZVOUS + INTRODUCE1
      (:file "hs-service")  ; onion SERVICE: build/sign/encrypt the descriptor
-     (:file "hs-host"))))  ; onion SERVICE runtime: ESTABLISH_INTRO + publish
+     (:file "hs-host")     ; onion SERVICE runtime: ESTABLISH_INTRO + publish
+     (:file "cli"))))      ; the cl-tor command (bin/cl-tor): MAIN returns an exit code
   :in-order-to ((test-op (test-op "cl-tor/test"))))
 
 (defsystem "cl-tor/test"
   :depends-on ("cl-tor")
   :components ((:module "inspect"
-               :components ((:file "offline-test"))))
-  :perform (test-op (o c) (uiop:symbol-call :cl-tor.test :run)))
+               :components ((:file "offline-test")
+                            (:file "cli-test")        ; bin/cl-tor's arguments, in the image
+                            (:file "onion-local")))) ; end to end, in processes, vs a fake network
+  ;; Each RUN signals an error on a failure: test-op ignores what PERFORM returns.
+  :perform (test-op (o c) (uiop:symbol-call :cl-tor.test :run)
+                          (uiop:symbol-call :cl-tor.cli-test :run)
+                          (uiop:symbol-call :cl-tor.onion-local :run)))

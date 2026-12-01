@@ -1,7 +1,7 @@
 ;;;; inspect/proxy-live-test.lisp — the SOCKS5 proxy against the LIVE Tor network, run on a
 ;;;; thread that is NOT the main one.
 ;;;;
-;;;;   sbcl --script inspect/proxy-live-test.lisp       (cl-tor findable by ASDF; needs the network)
+;;;;   $LISP --script inspect/proxy-live-test.lisp       (needs the network)
 ;;;;
 ;;;; RUN-PROXY on 127.0.0.1 and an ephemeral port, on a thread this file starts; curl (a client
 ;;;; that is not ours) fetches https://check.torproject.org/api/ip through it twice, one
@@ -13,6 +13,14 @@
 ;;;; worker's 16 MB heap does not hold the consensus.  Exits 0 iff all pass.
 
 (require :asdf)
+;; --script reads no init file: quicklisp (bordeaux-threads) if it is installed, and the
+;; repo's parent, which holds the sibling repos (the workspace, or CI's checkouts).
+(let* ((repo (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*)))
+       (ql (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
+  (unless (or (find-package "QL") (not (probe-file ql))) (load ql))
+  (asdf:initialize-source-registry
+   `(:source-registry (:tree ,(uiop:pathname-parent-directory-pathname repo))
+                      (:exclude "vendor" "deps" ".claude" ".git") :inherit-configuration)))
 (handler-bind ((warning #'muffle-warning))
   (let ((*standard-output* (make-broadcast-stream))) (asdf:load-system "cl-tor")))
 

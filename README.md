@@ -83,14 +83,14 @@ yet guarantee. No warranty (see [LICENSE](LICENSE)).
   local TCP `:target` (Tor's `HiddenServicePort`) or handed to a `:handler` function on
   its rendezvous thread.
 
-**Offline, end to end.** `inspect/run-onion-local.sh sbcl|modus` runs
-`inspect/onion-local-test.lisp` against `inspect/fake-tor-net.lisp`: a directory
+**Offline, end to end.** `bin/test` runs `inspect/onion-local-test.lisp` (on `$LISP`,
+so `LISP=modus bin/test` for modus) against `inspect/fake-tor-net.lisp`: a directory
 authority and nine relays on 127.0.0.1 speaking the real protocol (ntor, relay crypto,
 EXTEND2, BEGIN_DIR, intro points, rendezvous joins) over plain TCP
 (`link:*plain-links*`, `link:*dial-host*`).  The proxy reaches an exit, an onion
 service comes up and publishes, and two `.onion` connections through the proxy reach its
-local backend — 13 checks, the same on both Lisps.  `inspect/run-onion-local.sh sbcl|modus
-inspect/tor-transport-local-test.lisp` dials over cl-transport's `:tor` (cl-tor-transport)
+local backend — the same checks on both Lisps.  `inspect/tor-transport-local-test.lisp`, also
+run by `bin/test`, dials over cl-transport's `:tor` (cl-tor-transport)
 from worker threads, which borrow a slot of the directory the owner shared
 (`dsvc:share-directory`) — an exit target and the .onion, one at a time and at once.
 
@@ -138,38 +138,51 @@ src/
   hs-intro              hs-ntor + INTRODUCE1 + rendezvous -> connect-onion (client)
   hs-service            build/sign/encrypt the descriptor (service)
   hs-host               ESTABLISH_INTRO + publish + INTRODUCE2/RENDEZVOUS1 -> run-service
+  cli                   the cl-tor command: MAIN returns an exit code
 inspect/
-  offline-test.lisp     crypto + ntor gate
-  run-all.sh            run it
+  offline-test.lisp     crypto + ntor + directory + relay gate
+  cli-test.lisp         the command's arguments and usage, in the image
   fake-tor-net.lisp     a Tor network on 127.0.0.1 (directory + 9 relays), for:
   onion-local-test.lisp proxy, onion client and hosting end to end, offline
-  run-onion-local.sh    run it on sbcl or modus
+  tor-transport-local-test.lisp  cl-transport's :tor from worker threads, offline
+  onion-local.lisp      runs those two, each in its own process beside a fake network
+  *-live-test.lisp      against the real Tor network (by hand; not in bin/test)
+bin/
+  cl-tor                the SOCKS5 proxy
+  test                  every offline test above
 ```
 
 ## Dependencies
 
-SBCL + the org's `natrium` (crypto), `cram` (inflate) and `seal` (TLS), plus
-Quicklisp's `usocket` and `bordeaux-threads`.  The crypto is isolated in
-`src/crypto.lisp`; natrium and cram are pure Lisp and run on modus too.
+SBCL + the org's `natrium` (crypto), `cram` (inflate), `seal` (TLS),
+`cl-transport` (sockets) and `bobbin` (channels between threads), plus Quicklisp's
+`bordeaux-threads`.  Sibling checkouts beside this one are found by `bin/test` and
+`bin/cl-tor`.  The crypto is isolated in `src/crypto.lisp`; natrium and cram are pure
+Lisp and run on modus too.
 
 ## Quick start
 
+Run the tests (offline; about 15 seconds):
+
 ```sh
-inspect/run-all.sh
-# === 56 passed, 0 failed ===
-inspect/run-onion-local.sh sbcl        # or: MODUS=path/to/modus inspect/run-onion-local.sh modus
-# checks: 13   failures: 0   => PASS
+bin/test
+# cl-tor: every test passed
 ```
 
 Run the proxy and route a request through Tor:
 
 ```sh
-sbcl --load bin/cl-tor.lisp 9050        # SOCKS5 on 127.0.0.1:9050
+bin/cl-tor 9050                         # SOCKS5 on 127.0.0.1:9050; bin/cl-tor --help
 curl --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip
 # => {"IsTor":true,"IP":"185.220.101.22"}
 ```
 
 Each connection builds its own fresh 3-hop circuit from the live consensus.
+
+Both are Lisp files that run on `$LISP` (default `sbcl`): `LISP=modus bin/test`.  In a
+running image, `(cl-tor.cli:main '("--help"))` is the same command without a process.
+The tests against the live network need it, so they stay out of `bin/test`:
+`$LISP --script inspect/proxy-live-test.lisp`, `$LISP --script inspect/onion-live-test.lisp`.
 
 ## License
 

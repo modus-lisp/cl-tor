@@ -1,7 +1,7 @@
 ;;;; inspect/onion-live-test.lisp — onion services against the LIVE Tor network, on SBCL or modus.
 ;;;;
-;;;;   sbcl --script inspect/onion-live-test.lisp       (cl-tor findable by ASDF; needs the network)
-;;;;   modus --script inspect/onion-live-test.lisp
+;;;;   $LISP --script inspect/onion-live-test.lisp       (needs the network)
+;;;;   (LISP=modus for modus)
 ;;;;
 ;;;; The threads are the shape modus needs, on both Lisps: the MAIN thread owns the directory
 ;;;; (the consensus, the HSDirs, the guards) and the onion service, and pumps -- it answers the
@@ -19,6 +19,14 @@
 ;;;; ONION_LIVE_ONLY=a,b,c runs a subset.  Exits 0 iff all pass.  Listens only on 127.0.0.1.
 
 (require :asdf)
+;; --script reads no init file: quicklisp (bordeaux-threads) if it is installed, and the
+;; repo's parent, which holds the sibling repos (the workspace, or CI's checkouts).
+(let* ((repo (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*)))
+       (ql (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
+  (unless (or (find-package "QL") (not (probe-file ql))) (load ql))
+  (asdf:initialize-source-registry
+   `(:source-registry (:tree ,(uiop:pathname-parent-directory-pathname repo))
+                      (:exclude "vendor" "deps" ".claude" ".git") :inherit-configuration)))
 (handler-bind ((warning #'muffle-warning))
   (let ((*standard-output* (make-broadcast-stream))) (asdf:load-system "cl-tor-transport")))
 
